@@ -28,6 +28,7 @@ import {
   STATUS_OPTIONS,
 } from "@/lib/application-status";
 import { ApplicationDetailsDialog } from "@/components/application-details-dialog";
+import { AddApplicationDialog, NewApplicationInput } from "@/components/add-application-dialog";
 
 const JobApplicationTable = dynamic(
   () =>
@@ -46,24 +47,11 @@ const JobApplicationTable = dynamic(
 
 export default function JobTracker() {
   const [applications, setApplications] = useState<JobApplication[]>([]);
-  const [openCreate, setOpenCreate] = useState(false);
   const [editingApp, setEditingApp] = useState<JobApplication | null>(null);
   const [visibleApplications, setVisibleApplications] = useState<
     JobApplication[] | null
   >(null);
   const [decimals, setDecimals] = useState(0);
-
-  const [formData, setFormData] = useState<{
-    jobTitle: string;
-    company: string;
-    url: string;
-    status: JobApplication["status"];
-  }>({
-    jobTitle: "",
-    company: "",
-    url: "",
-    status: ApplicationStatus.APPLIED,
-  });
 
   const fetchApplications = async () => {
     const res = await fetch("/api/applications");
@@ -75,21 +63,15 @@ export default function JobTracker() {
     fetchApplications();
   }, []);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await fetch("/api/applications", {
+  const handleCreate = async (input: NewApplicationInput) => {
+    const res = await fetch("/api/applications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData),
+      body: JSON.stringify(input),
     });
-    setOpenCreate(false);
-    setFormData({
-      jobTitle: "",
-      company: "",
-      url: "",
-      status: ApplicationStatus.APPLIED,
-    });
-    fetchApplications();
+    if (!res.ok) return false;
+    await fetchApplications();
+    return true;
   };
 
   const handleSave = async (application: JobApplication) => {
@@ -209,92 +191,7 @@ export default function JobTracker() {
           onDelete={handleDelete}
           onBulkDelete={handleBulkDelete}
           onBulkStatusChange={handleBulkStatusChange}
-          toolbarActions={
-            <Dialog open={openCreate} onOpenChange={setOpenCreate}>
-              <DialogTrigger
-                render={
-                  <Button className="flex items-center justify-center gap-2 shadow-xs font-medium shrink-0" />
-                }
-              >
-                <Plus className="w-4 h-4" /> Add Application
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle>Add Application</DialogTitle>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4 pt-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Job Title
-                    </label>
-                    <Input
-                      required
-                      value={formData.jobTitle}
-                      onChange={(e) =>
-                        setFormData({ ...formData, jobTitle: e.target.value })
-                      }
-                      placeholder="e.g. Senior Frontend Engineer"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Company
-                    </label>
-                    <Input
-                      required
-                      value={formData.company}
-                      onChange={(e) =>
-                        setFormData({ ...formData, company: e.target.value })
-                      }
-                      placeholder="e.g. Stripe"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Job Posting URL
-                    </label>
-                    <Input
-                      type="url"
-                      value={formData.url}
-                      onChange={(e) =>
-                        setFormData({ ...formData, url: e.target.value })
-                      }
-                      placeholder="https://company.com/careers/role"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Status
-                    </label>
-                    <Select
-                      value={formData.status}
-                      onValueChange={(val) => {
-                        if (val)
-                          setFormData({
-                            ...formData,
-                            status: val as JobApplication["status"],
-                          });
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {STATUS_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button type="submit" className="w-full mt-2">
-                    Save Application
-                  </Button>
-                </form>
-              </DialogContent>
-            </Dialog>
-          }
+          toolbarActions={<AddApplicationDialog onCreate={handleCreate} />}
         />
 
         {/* Application Dialog */}
